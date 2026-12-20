@@ -1,0 +1,48 @@
+display_information:
+  name: Crypto Market Bot
+  description: Live Hyperliquid perpetuals, funding, order books, wallet positions, WS alerts, and 10-exchange prices.
+  background_color: "#0f172a"
+features:
+  bot_user:
+    display_name: Crypto Market Bot
+    always_online: true
+  slash_commands:
+    - command: /price
+      description: Compare live mid prices and spreads across all 10 exchanges
+      usage_hint: "[coin] [exchange]"
+      should_escape: false
+    - command: /funding
+      description: Live Hyperliquid perpetual funding rates, OI, and 24h volume
+      usage_hint: "[BTC,ETH,SOL] [limit]"
+      should_escape: false
+    - command: /orderbook
+      description: Live L2 order book snapshot from Hyperliquid or any of the 10 exchanges
+      usage_hint: "[coin] [exchange] [depth]"
+      should_escape: false
+    - command: /positions
+      description: Read-only Hyperliquid clearinghouse margin and perp positions for a wallet
+      usage_hint: "<0xAddress>"
+      should_escape: false
+    - command: /alert
+      description: Set a live Hyperliquid allMids WebSocket price alert in this channel
+      usage_hint: "<coin> <above|below> <price>"
+      should_escape: false
+    - command: /alerts
+      description: List active Hyperliquid WebSocket price alerts in this channel
+      should_escape: false
+    - command: /unalert
+      description: Cancel an active Hyperliquid price alert by ID
+      usage_hint: "<alert-id>"
+      should_escape: false
+    - command: /exchanges
+      description: List all 10 supported exchanges and their TypeScript SDK packages
+      should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - commands
+      - chat:write
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false
