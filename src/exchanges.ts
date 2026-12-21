@@ -1,13 +1,4 @@
-import { RestClient as HyperliquidClient } from '@siebly/hyperliquid-api';
-import { MainClient as BinanceClient } from 'binance';
-import { RestClientV5 as BybitClient } from 'bybit-api';
-import { RestClient as OkxClient } from 'okx-api';
-import { RestClientV2 as BitgetClient } from 'bitget-api';
-import { SpotClient as KucoinSpotClient } from 'kucoin-api';
-import { RestClient as GateClient } from 'gateio-api';
-import { CBAdvancedTradeClient } from 'coinbase-api';
-import { SpotClient as KrakenSpotClient } from '@siebly/kraken-api';
-import { SpotClient as HtxSpotClient } from '@siebly/htx-api';
+import { getPublicClient } from './clients.js';
 import {
   ALL_EXCHANGES,
   type BookLevel,
@@ -17,6 +8,15 @@ import {
   type ExchangeTicker,
   type NormalizedOrderBook,
 } from './types.js';
+import {
+  dedupeExchanges,
+  normalizeBase,
+  validateDepth,
+  validateSymbol,
+  validateTimeoutMs,
+} from './validation.js';
+
+export { normalizeBase };
 
 export const EXCHANGE_DESCRIPTORS: readonly ExchangeDescriptor[] = [
   { id: 'hyperliquid', name: 'Hyperliquid', sdk: '@siebly/hyperliquid-api', marketFormat: 'BTC-PERP' },
@@ -33,13 +33,6 @@ export const EXCHANGE_DESCRIPTORS: readonly ExchangeDescriptor[] = [
 
 export function isExchangeId(value: string): value is ExchangeId {
   return (ALL_EXCHANGES as readonly string[]).includes(value);
-}
-
-export function normalizeBase(symbol: string): string {
-  return symbol
-    .trim()
-    .toUpperCase()
-    .replace(/[-/_]?(USDT|USDC|USD|PERP)$/, '');
 }
 
 function parseTupleLevels(rows: ReadonlyArray<ReadonlyArray<string | number>>): BookLevel[] {
@@ -75,12 +68,13 @@ export async function fetchExchangeOrderBook(
   rawSymbol: string,
   depth = 10,
 ): Promise<NormalizedOrderBook> {
-  const base = normalizeBase(rawSymbol);
+  const base = validateSymbol(rawSymbol);
+  const validDepth = validateDepth(depth);
   const started = performance.now();
 
   switch (exchange) {
     case 'hyperliquid': {
-      const client = new HyperliquidClient();
+      const client = getPublicClient('hyperliquid');
       const book = await client.getOrderBook({ coin: base });
       if (!book || !book.levels) {
         throw new Error(`No order book returned for ${base} on Hyperliquid`);
@@ -90,51 +84,54 @@ export async function fetchExchangeOrderBook(
         exchange,
         market: `${base}-PERP`,
         symbol: base,
-        bids: rawBids.slice(0, depth).map((l) => ({ price: Number(l.px), size: Number(l.sz) })),
-        asks: rawAsks.slice(0, depth).map((l) => ({ price: Number(l.px), size: Number(l.sz) })),
+        bids: rawBids.slice(0, validDepth).map((l) => ({ price: Number(l.px), size: Number(l.sz) })),
+        asks: rawAsks.slice(0, validDepth).map((l) => ({ price: Number(l.px), size: Number(l.sz) })),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'binance': {
-      const client = new BinanceClient();
+      const client = getPublicClient('binance');
       const market = `${base}USDT`;
-      const book = await client.getOrderBook({ symbol: market, limit: Math.min(depth, 100) });
+      const book = await client.getOrderBook({ symbol: market, limit: Math.min(validDepth, 100) });
       return {
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(book.bids).slice(0, depth),
-        asks: parseTupleLevels(book.asks).slice(0, depth),
+        bids: parseTupleLevels(book.bids).slice(0, validDepth),
+        asks: parseTupleLevels(book.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'bybit': {
-      const client = new BybitClient();
+      const client = getPublicClient('bybit');
       const market = `${base}USDT`;
       const res = await client.getOrderbook({
         category: 'spot',
         symbol: market,
-        limit: Math.min(depth, 100),
+        limit: Math.min(validDepth, 50),
       });
       return {
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(res.result.b).slice(0, depth),
-        asks: parseTupleLevels(res.result.a).slice(0, depth),
+        bids: parseTupleLevels(res.result.b).slice(0, validDepth),
+        asks: parseTupleLevels(res.result.a).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'okx': {
-      const client = new OkxClient();
+      const client = getPublicClient('okx');
       const market = `${base}-USDT`;
-      const books = await client.getOrderBook({ instId: market, sz: String(Math.min(depth, 100)) });
+      const books = await client.getOrderBook({
+        instId: market,
+        sz: String(Math.min(validDepth, 50)),
+      });
       const first = books[0];
       if (!first) {
         throw new Error(`No order book returned for ${market} on OKX`);
@@ -143,81 +140,81 @@ export async function fetchExchangeOrderBook(
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(first.bids).slice(0, depth),
-        asks: parseTupleLevels(first.asks).slice(0, depth),
+        bids: parseTupleLevels(first.bids).slice(0, validDepth),
+        asks: parseTupleLevels(first.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'bitget': {
-      const client = new BitgetClient();
+      const client = getPublicClient('bitget');
       const market = `${base}USDT`;
       const res = await client.getSpotOrderBookDepth({
         symbol: market,
         type: 'step0',
-        limit: String(Math.min(depth, 100)),
+        limit: String(Math.min(validDepth, 100)),
       });
       return {
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(res.data.bids).slice(0, depth),
-        asks: parseTupleLevels(res.data.asks).slice(0, depth),
+        bids: parseTupleLevels(res.data.bids).slice(0, validDepth),
+        asks: parseTupleLevels(res.data.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'kucoin': {
-      const client = new KucoinSpotClient();
+      const client = getPublicClient('kucoin');
       const market = `${base}-USDT`;
       const res = await client.getOrderBookLevel100({ symbol: market });
       return {
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(res.data.bids).slice(0, depth),
-        asks: parseTupleLevels(res.data.asks).slice(0, depth),
+        bids: parseTupleLevels(res.data.bids).slice(0, validDepth),
+        asks: parseTupleLevels(res.data.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'gateio': {
-      const client = new GateClient();
+      const client = getPublicClient('gateio');
       const market = `${base}_USDT`;
       const book = await client.getSpotOrderBook({
         currency_pair: market,
-        limit: Math.min(depth, 100),
+        limit: Math.min(validDepth, 100),
       });
       return {
         exchange,
         market,
         symbol: base,
-        bids: parseTupleLevels(book.bids).slice(0, depth),
-        asks: parseTupleLevels(book.asks).slice(0, depth),
+        bids: parseTupleLevels(book.bids).slice(0, validDepth),
+        asks: parseTupleLevels(book.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'coinbase': {
-      const client = new CBAdvancedTradeClient();
+      const client = getPublicClient('coinbase');
       const market = `${base}-USD`;
       const res = await client.getPublicProductBook({
         product_id: market,
-        limit: Math.min(depth, 100),
+        limit: Math.min(validDepth, 100),
       });
       return {
         exchange,
         market,
         symbol: base,
         bids: res.pricebook.bids
-          .slice(0, depth)
+          .slice(0, validDepth)
           .map((l) => ({ price: Number(l.price), size: Number(l.size) })),
         asks: res.pricebook.asks
-          .slice(0, depth)
+          .slice(0, validDepth)
           .map((l) => ({ price: Number(l.price), size: Number(l.size) })),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
@@ -225,10 +222,10 @@ export async function fetchExchangeOrderBook(
     }
 
     case 'kraken': {
-      const client = new KrakenSpotClient();
+      const client = getPublicClient('kraken');
       const krakenBase = base === 'BTC' ? 'XBT' : base;
       const market = `${krakenBase}USD`;
-      const res = await client.getOrderBook({ pair: market, count: Math.min(depth, 100) });
+      const res = await client.getOrderBook({ pair: market, count: Math.min(validDepth, 100) });
       const pairKey = Object.keys(res.result)[0];
       if (!pairKey) {
         throw new Error(`No order book returned for ${market} on Kraken`);
@@ -238,23 +235,23 @@ export async function fetchExchangeOrderBook(
         exchange,
         market: pairKey,
         symbol: base,
-        bids: parseTupleLevels(book.bids).slice(0, depth),
-        asks: parseTupleLevels(book.asks).slice(0, depth),
+        bids: parseTupleLevels(book.bids).slice(0, validDepth),
+        asks: parseTupleLevels(book.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
     }
 
     case 'htx': {
-      const client = new HtxSpotClient();
+      const client = getPublicClient('htx');
       const market = `${base.toLowerCase()}usdt`;
       const res = await client.getMarketDepth({ symbol: market, type: 'step0', depth: 20 });
       return {
         exchange,
         market: market.toUpperCase(),
         symbol: base,
-        bids: parseTupleLevels(res.tick.bids).slice(0, depth),
-        asks: parseTupleLevels(res.tick.asks).slice(0, depth),
+        bids: parseTupleLevels(res.tick.bids).slice(0, validDepth),
+        asks: parseTupleLevels(res.tick.asks).slice(0, validDepth),
         latencyMs: Math.round(performance.now() - started),
         timestampMs: Date.now(),
       };
@@ -286,9 +283,11 @@ export async function fetchTicker(
   symbol: string,
   timeoutMs = 10_000,
 ): Promise<ExchangeTicker> {
+  const validSymbol = validateSymbol(symbol);
+  const validTimeout = validateTimeoutMs(timeoutMs);
   const book = await withTimeout(
-    fetchExchangeOrderBook(exchange, symbol, 5),
-    timeoutMs,
+    fetchExchangeOrderBook(exchange, validSymbol, 5),
+    validTimeout,
     `${exchange} ticker`,
   );
   return bookToTicker(book);
@@ -299,16 +298,19 @@ export async function compareTickers(
   exchanges: readonly ExchangeId[] = ALL_EXCHANGES,
   timeoutMs = 10_000,
 ): Promise<CompareTickersResult> {
-  const symbol = normalizeBase(rawSymbol);
+  const symbol = validateSymbol(rawSymbol);
+  const uniqueExchanges = dedupeExchanges(exchanges);
+  const validTimeout = validateTimeoutMs(timeoutMs);
+
   const settled = await Promise.allSettled(
-    exchanges.map((ex) => fetchTicker(ex, symbol, timeoutMs)),
+    uniqueExchanges.map((ex) => fetchTicker(ex, symbol, validTimeout)),
   );
 
   const tickers: ExchangeTicker[] = [];
   const errors: Array<{ exchange: ExchangeId; message: string }> = [];
 
   settled.forEach((outcome, index) => {
-    const exchange = exchanges[index];
+    const exchange = uniqueExchanges[index];
     if (outcome.status === 'fulfilled') {
       tickers.push(outcome.value);
     } else {

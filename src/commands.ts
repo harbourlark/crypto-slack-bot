@@ -1,5 +1,5 @@
 import type { App } from '@slack/bolt';
-import { compareTickers, fetchExchangeOrderBook, normalizeBase } from './exchanges.js';
+import { compareTickers, fetchExchangeOrderBook } from './exchanges.js';
 import {
   fetchHyperliquidFunding,
   fetchHyperliquidWallet,
@@ -16,6 +16,7 @@ import {
   buildPriceCompareBlocks,
 } from './blocks.js';
 import { ALL_EXCHANGES, type AlertDirection, type ExchangeId } from './types.js';
+import { validateSymbol, ValidationError } from './validation.js';
 
 export function parseExchangeId(raw: string | undefined): ExchangeId | null {
   if (!raw) return null;
@@ -25,12 +26,17 @@ export function parseExchangeId(raw: string | undefined): ExchangeId | null {
 
 export function parsePriceArgs(text: string): { symbol: string; exchanges: ExchangeId[] } {
   const tokens = text.trim().split(/\s+/).filter(Boolean);
-  const symbol = normalizeBase(tokens[0] ?? 'BTC');
-  const singleExchange = parseExchangeId(tokens[1]);
-  return {
-    symbol,
-    exchanges: singleExchange ? [singleExchange] : [...ALL_EXCHANGES],
-  };
+  const symbol = validateSymbol(tokens[0] ?? 'BTC');
+  if (tokens[1]) {
+    const singleExchange = parseExchangeId(tokens[1]);
+    if (!singleExchange) {
+      throw new ValidationError(
+        `Unknown exchange "${tokens[1]}". Supported: ${ALL_EXCHANGES.join(', ')}.`,
+      );
+    }
+    return { symbol, exchanges: [singleExchange] };
+  }
+  return { symbol, exchanges: [...ALL_EXCHANGES] };
 }
 
 export function parseFundingArgs(text: string): { coins?: string[]; limit: number } {
@@ -45,10 +51,14 @@ export function parseFundingArgs(text: string): { coins?: string[]; limit: numbe
     if (Number.isInteger(asNum) && asNum >= 1 && asNum <= 25) {
       limit = asNum;
     } else {
-      coins = token
+      const parsed = token
         .split(',')
-        .map((c) => normalizeBase(c))
-        .filter(Boolean);
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => validateSymbol(c));
+      if (parsed.length > 0) {
+        coins = Array.from(new Set([...(coins ?? []), ...parsed]));
+      }
     }
   }
 
@@ -61,8 +71,17 @@ export function parseOrderBookArgs(text: string): {
   depth: number;
 } {
   const tokens = text.trim().split(/\s+/).filter(Boolean);
-  const symbol = normalizeBase(tokens[0] ?? 'ETH');
-  const exchange = parseExchangeId(tokens[1]) ?? 'hyperliquid';
+  const symbol = validateSymbol(tokens[0] ?? 'ETH');
+  let exchange: ExchangeId = 'hyperliquid';
+  if (tokens[1]) {
+    const parsedExchange = parseExchangeId(tokens[1]);
+    if (!parsedExchange) {
+      throw new ValidationError(
+        `Unknown exchange "${tokens[1]}". Supported: ${ALL_EXCHANGES.join(', ')}.`,
+      );
+    }
+    exchange = parsedExchange;
+  }
   const parsedDepth = Number(tokens[2]);
   const depth = Number.isInteger(parsedDepth) && parsedDepth >= 1 && parsedDepth <= 15 ? parsedDepth : 5;
   return { symbol, exchange, depth };
@@ -76,7 +95,13 @@ export function parseAlertArgs(
     return { ok: false, error: 'Usage: /alert <coin> <above|below> <price> (e.g. /alert BTC above 100000)' };
   }
 
-  const coin = normalizeBase(tokens[0] ?? '');
+  let coin: string;
+  try {
+    coin = validateSymbol(tokens[0] ?? '');
+  } catch (err) {
+    return { ok: false, error: errorText(err) };
+  }
+
   const rawDir = (tokens[1] ?? '').toLowerCase();
   if (rawDir !== 'above' && rawDir !== 'below') {
     return { ok: false, error: 'Direction must be "above" or "below". Example: /alert ETH below 2000' };
