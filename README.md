@@ -140,13 +140,13 @@ This bot covers all 10 active TypeScript SDKs maintained by [Siebly](https://sie
 | Exchange | npm Package | GitHub Repository | Default Market Format |
 | --- | --- | --- | --- |
 | Hyperliquid | `@siebly/hyperliquid-api` | [sieblyio/hyperliquid-api](https://github.com/sieblyio/hyperliquid-api) | `BTC-PERP` |
-| Binance | `binance` | [tiagosiebler/binance](https://github.com/tiagosiebler/binance) | `BTCUSDT` |
-| Bybit | `bybit-api` | [tiagosiebler/bybit-api](https://github.com/tiagosiebler/bybit-api) | `BTCUSDT` |
-| OKX | `okx-api` | [tiagosiebler/okx-api](https://github.com/tiagosiebler/okx-api) | `BTC-USDT` |
-| Bitget | `bitget-api` | [tiagosiebler/bitget-api](https://github.com/tiagosiebler/bitget-api) | `BTCUSDT` |
-| KuCoin | `kucoin-api` | [tiagosiebler/kucoin-api](https://github.com/tiagosiebler/kucoin-api) | `BTC-USDT` |
-| Gate.io | `gateio-api` | [tiagosiebler/gateio-api](https://github.com/tiagosiebler/gateio-api) | `BTC_USDT` |
-| Coinbase | `coinbase-api` | [tiagosiebler/coinbase-api](https://github.com/tiagosiebler/coinbase-api) | `BTC-USD` |
+| Binance | `binance` | [sieblyio/binance](https://github.com/sieblyio/binance) | `BTCUSDT` |
+| Bybit | `bybit-api` | [sieblyio/bybit-api](https://github.com/sieblyio/bybit-api) | `BTCUSDT` |
+| OKX | `okx-api` | [sieblyio/okx-api](https://github.com/sieblyio/okx-api) | `BTC-USDT` |
+| Bitget | `bitget-api` | [sieblyio/bitget-api](https://github.com/sieblyio/bitget-api) | `BTCUSDT` |
+| KuCoin | `kucoin-api` | [sieblyio/kucoin-api](https://github.com/sieblyio/kucoin-api) | `BTC-USDT` |
+| Gate.io | `gateio-api` | [sieblyio/gateio-api](https://github.com/sieblyio/gateio-api) | `BTC_USDT` |
+| Coinbase | `coinbase-api` | [sieblyio/coinbase-api](https://github.com/sieblyio/coinbase-api) | `BTC-USD` |
 | Kraken | `@siebly/kraken-api` | [sieblyio/kraken-api](https://github.com/sieblyio/kraken-api) | `XBTUSD` |
 | HTX | `@siebly/htx-api` | [sieblyio/htx-api](https://github.com/sieblyio/htx-api) | `btcusdt` |
 
