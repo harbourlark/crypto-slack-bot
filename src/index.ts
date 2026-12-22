@@ -14,7 +14,10 @@ export {
   buildFundingBlocks,
   buildOrderBookBlocks,
   buildPositionsBlocks,
+  buildComparisonSummaryBlocks,
+  buildOrderBookSummaryBlocks,
   buildPriceCompareBlocks,
+  buildWalletRiskBlocks,
   type SlackMessagePayload,
 } from './blocks.js';
 export {
@@ -48,6 +51,7 @@ export {
   isValidEvmAddress,
   type AlertWatcherOptions,
 } from './hyperliquid.js';
+export * from './analytics.js';
 export * from './types.js';
 export {
   dedupeExchanges,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-12-22
+
+- Added pure zero-network `crypto-slack-bot/analytics` subpath (`src/analytics.ts`, also re-exported from root) with `summariseComparison`, `summariseOrderBookDepth`, `summariseFundingRows`, `evaluatePriceAlert`, and `summariseWalletRisk`.
+- Added three additive Slack Block Kit summary formatters in `src/blocks.ts`: `buildComparisonSummaryBlocks`, `buildOrderBookSummaryBlocks`, and `buildWalletRiskBlocks`.
+- Added deterministic `node:test` unit test suite in `tests/analytics.test.mjs` wired into `npm test`, `prepublishOnly`, and Node 20/22 GitHub Actions CI.
+- Extended `src/smoke.ts` with live mainnet analytics and summary Block Kit assertions across all 10 active Siebly SDKs.
+
 ## 0.1.1 - 2026-12-21
 
 - Added lazy per-exchange Siebly SDK REST client cache in `src/clients.ts` (`getPublicClient()`, `getHyperliquidClient()`, `clearClientCache()`, `publicClientCacheSize()`), eliminating per-command client re-instantiation across `src/exchanges.ts` and `src/hyperliquid.ts`.

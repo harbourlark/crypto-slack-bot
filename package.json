@@ -1,6 +1,6 @@
 {
   "name": "crypto-slack-bot",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "TypeScript @slack/bolt Socket Mode bot for live Hyperliquid perpetuals, funding rates, order books, wallet positions, WebSocket price alerts, and 10-exchange price comparison via Siebly SDKs",
   "author": "harbourlark",
   "type": "module",
@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
     },
     "./package.json": "./package.json"
   },
@@ -30,9 +34,10 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
     "start": "node dist/index.js",
     "smoke": "tsc && node dist/smoke.js",
-    "prepublishOnly": "npm run typecheck && npm run build"
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -73,6 +73,7 @@ The smoke script runs the full validation suite, client cache checks, CLI checks
 ```bash
 npm run typecheck
 npm run build
+npm test
 npm run smoke
 ```
 
@@ -98,6 +99,38 @@ console.log(funding);
 
 const book = await fetchExchangeOrderBook('hyperliquid', 'ETH', 5);
 console.log(book.bids[0], book.asks[0]);
+```
+
+### Zero-Network Analytics Subpath (`crypto-slack-bot/analytics`)
+
+Compute cross-exchange dispersion, L2 order book depth imbalance, Hyperliquid funding aggregates, alert distance, and wallet margin risk without extra network calls:
+
+```ts
+import {
+  buildComparisonSummaryBlocks,
+  buildOrderBookSummaryBlocks,
+  buildWalletRiskBlocks,
+  compareTickers,
+  fetchExchangeOrderBook,
+  fetchHyperliquidWallet,
+} from 'crypto-slack-bot';
+import {
+  summariseComparison,
+  summariseOrderBookDepth,
+  summariseWalletRisk,
+} from 'crypto-slack-bot/analytics';
+
+const comparisonSummary = summariseComparison(await compareTickers('BTC'));
+const summaryBlocks = buildComparisonSummaryBlocks(comparisonSummary);
+
+const depthSummary = summariseOrderBookDepth(await fetchExchangeOrderBook('hyperliquid', 'ETH', 10), 10);
+const depthBlocks = buildOrderBookSummaryBlocks(depthSummary);
+
+const riskSummary = summariseWalletRisk(
+  await fetchHyperliquidWallet('0xdfc24b077bc1425ad1dea75bcb6f8158e10df303'),
+);
+const riskBlocks = buildWalletRiskBlocks(riskSummary);
+console.log(summaryBlocks.text, depthBlocks.text, riskBlocks.text);
 ```
 
 ## All 10 Active Siebly SDKs

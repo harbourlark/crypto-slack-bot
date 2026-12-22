@@ -1,4 +1,9 @@
 import type { KnownBlock } from '@slack/types';
+import type {
+  ComparisonSummary,
+  OrderBookDepthSummary,
+  WalletRiskSummary,
+} from './analytics.js';
 import { EXCHANGE_DESCRIPTORS } from './exchanges.js';
 import type {
   CompareTickersResult,
@@ -291,6 +296,104 @@ export function buildAlertTriggeredBlocks(alert: TriggeredPriceAlert): SlackMess
 
   return {
     text: `Hyperliquid alert triggered: ${alert.coin} ${alert.direction} ${fmtPrice(alert.targetPrice)} (mid ${fmtPrice(alert.observedPrice)})`,
+    blocks,
+  };
+}
+
+export function buildComparisonSummaryBlocks(summary: ComparisonSummary): SlackMessagePayload {
+  const blocks: KnownBlock[] = [
+    headerBlock(`${summary.symbol} Cross-Exchange Summary`),
+  ];
+
+  if (summary.venueCount === 0) {
+    blocks.push(
+      sectionBlock(
+        `No live venues responded for *${summary.symbol}* (${summary.errorCount} errors).`,
+      ),
+    );
+  } else {
+    const lowestStr = summary.lowestMid
+      ? `${summary.lowestMid.exchange} (${fmtPrice(summary.lowestMid.price)})`
+      : 'n/a';
+    const highestStr = summary.highestMid
+      ? `${summary.highestMid.exchange} (${fmtPrice(summary.highestMid.price)})`
+      : 'n/a';
+    const tightestStr = summary.tightestSpread
+      ? `${summary.tightestSpread.exchange} (${fmtBps(summary.tightestSpread.spreadBps)})`
+      : 'n/a';
+    const fastestStr = summary.fastestVenue
+      ? `${summary.fastestVenue.exchange} (${summary.fastestVenue.latencyMs}ms)`
+      : 'n/a';
+
+    blocks.push(
+      sectionBlock(
+        [
+          `*Venues:* ${summary.venueCount} live (${summary.errorCount} errors)  |  *Median Mid:* ${summary.medianMid !== null ? fmtPrice(summary.medianMid) : 'n/a'}`,
+          `*Lowest Mid:* ${lowestStr}  |  *Highest Mid:* ${highestStr}`,
+          `*Cross-Venue Dispersion:* ${fmtPrice(summary.crossVenueSpreadUsd)} (${fmtBps(summary.crossVenueSpreadBps)})`,
+          `*Tightest Spread:* ${tightestStr}  |  *Avg Spread:* ${fmtBps(summary.averageSpreadBps)}`,
+          `*Fastest Venue:* ${fastestStr}  |  *Avg Latency:* ${summary.averageLatencyMs}ms`,
+        ].join('\n'),
+      ),
+    );
+  }
+
+  blocks.push(
+    contextBlock('Computed locally via crypto-slack-bot/analytics from live Siebly SDK quotes (https://docs.siebly.com/).'),
+  );
+
+  return {
+    text: `${summary.symbol} cross-exchange summary: ${summary.venueCount} venues, dispersion ${fmtBps(summary.crossVenueSpreadBps)}`,
+    blocks,
+  };
+}
+
+export function buildOrderBookSummaryBlocks(summary: OrderBookDepthSummary): SlackMessagePayload {
+  const blocks: KnownBlock[] = [
+    headerBlock(`${summary.exchange.toUpperCase()} ${summary.market} Depth Summary`),
+    sectionBlock(
+      [
+        `*Best Bid / Ask:* ${summary.bestBid !== null ? fmtPrice(summary.bestBid) : 'n/a'} / ${summary.bestAsk !== null ? fmtPrice(summary.bestAsk) : 'n/a'}  |  *Spread:* ${fmtBps(summary.spreadBps)}`,
+        `*Bid Depth (top ${summary.levelsEvaluated}):* ${summary.bidDepthBase.toFixed(4)} ${summary.symbol} (${fmtUsd(summary.bidDepthNotionalUsd)})`,
+        `*Ask Depth (top ${summary.levelsEvaluated}):* ${summary.askDepthBase.toFixed(4)} ${summary.symbol} (${fmtUsd(summary.askDepthNotionalUsd)})`,
+        `*Imbalance:* ${summary.imbalanceRatio >= 0 ? '+' : ''}${summary.imbalanceRatio.toFixed(4)} (Bid share ${summary.bidSharePct.toFixed(1)}%)`,
+        `*VWAP Bid / Ask:* ${summary.vwapBid !== null ? fmtPrice(summary.vwapBid) : 'n/a'} / ${summary.vwapAsk !== null ? fmtPrice(summary.vwapAsk) : 'n/a'}`,
+      ].join('\n'),
+    ),
+    contextBlock('Computed locally via crypto-slack-bot/analytics (https://siebly.io).'),
+  ];
+
+  return {
+    text: `${summary.exchange} ${summary.market} depth summary: bid ${fmtUsd(summary.bidDepthNotionalUsd)} vs ask ${fmtUsd(summary.askDepthNotionalUsd)}, spread ${fmtBps(summary.spreadBps)}`,
+    blocks,
+  };
+}
+
+export function buildWalletRiskBlocks(summary: WalletRiskSummary): SlackMessagePayload {
+  const shortAddr = `${summary.address.slice(0, 6)}...${summary.address.slice(-4)}`;
+  const largestStr = summary.largestPosition
+    ? `${summary.largestPosition.coin} ${summary.largestPosition.side} (${fmtUsd(summary.largestPosition.positionValue)})`
+    : 'none';
+  const liqStr = summary.closestLiquidation
+    ? `${summary.closestLiquidation.coin} ${summary.closestLiquidation.side} (${summary.closestLiquidation.distancePct.toFixed(2)}% away)`
+    : 'none';
+
+  const blocks: KnownBlock[] = [
+    headerBlock(`Hyperliquid Wallet Risk: ${shortAddr}`),
+    sectionBlock(
+      [
+        `*Network:* ${summary.network}  |  *Account Value:* ${fmtUsd(summary.accountValue)}  |  *Withdrawable:* ${fmtUsd(summary.withdrawable)}`,
+        `*Notional:* ${fmtUsd(summary.totalNotional)}  |  *Effective Leverage:* ${summary.effectiveLeverage.toFixed(2)}x  |  *Margin Used:* ${summary.marginUtilisationPct.toFixed(2)}%`,
+        `*Positions:* ${summary.positionCount} (${summary.longCount} long / ${summary.shortCount} short)  |  *Unrealised PnL:* ${fmtUsd(summary.totalUnrealizedPnl)}`,
+        `*Largest Position:* ${largestStr}`,
+        `*Closest Liquidation:* ${liqStr}`,
+      ].join('\n'),
+    ),
+    contextBlock('Public read-only Hyperliquid clearinghouse analytics via @siebly/hyperliquid-api (https://docs.siebly.com/hyperliquid/).'),
+  ];
+
+  return {
+    text: `Hyperliquid wallet risk ${shortAddr}: leverage ${summary.effectiveLeverage.toFixed(2)}x, margin ${summary.marginUtilisationPct.toFixed(2)}%, ${summary.positionCount} positions`,
     blocks,
   };
 }

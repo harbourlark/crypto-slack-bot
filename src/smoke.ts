@@ -5,6 +5,9 @@ import {
   buildAlertCreatedBlocks,
   buildAlertsListBlocks,
   buildAlertTriggeredBlocks,
+  buildComparisonSummaryBlocks,
+  buildOrderBookSummaryBlocks,
+  buildWalletRiskBlocks,
   buildExchangesBlocks,
   buildFundingBlocks,
   buildOrderBookBlocks,
@@ -12,6 +15,13 @@ import {
   buildPriceCompareBlocks,
   type SlackMessagePayload,
 } from './blocks.js';
+import {
+  evaluatePriceAlert,
+  summariseComparison,
+  summariseFundingRows,
+  summariseOrderBookDepth,
+  summariseWalletRisk,
+} from './analytics.js';
 import {
   clearClientCache,
   getHyperliquidClient,
@@ -184,6 +194,25 @@ async function run(): Promise<void> {
     `/positions HLP vault: accountValue=$${Math.round(wallet.accountValue).toLocaleString('en-US')}, ${wallet.positions.length} open positions`,
   );
 
+  // 11b. Live zero-network analytics + summary Block Kit builders across mainnet snapshots
+  const compSummary = summariseComparison(priceResult);
+  assert.equal(compSummary.venueCount, priceResult.tickers.length);
+  assertValidSlackPayload('analytics comparison summary', buildComparisonSummaryBlocks(compSummary));
+
+  const hlDepth = summariseOrderBookDepth(hlBook, 5);
+  assert.ok(hlDepth.levelsEvaluated > 0 && hlDepth.midPrice !== null);
+  assertValidSlackPayload('analytics orderbook summary', buildOrderBookSummaryBlocks(hlDepth));
+
+  const fundingSummary = summariseFundingRows(fundingRows);
+  assert.equal(fundingSummary.count, fundingRows.length);
+
+  const walletRisk = summariseWalletRisk(wallet);
+  assert.equal(walletRisk.positionCount, wallet.positions.length);
+  assertValidSlackPayload('analytics wallet risk', buildWalletRiskBlocks(walletRisk));
+  pass(
+    `analytics subpath: comparison (${compSummary.venueCount} venues, ${compSummary.crossVenueSpreadBps} bps), depth (${hlDepth.bidSharePct}% bid), funding (${fundingSummary.count} markets), wallet risk (${walletRisk.effectiveLeverage}x)`,
+  );
+
   // 12. Live Hyperliquid allMids WebSocket alert lifecycle (/alert, /alerts, /unalert, trigger, teardown)
   const triggered = await new Promise<TriggeredPriceAlert>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -219,6 +248,8 @@ async function run(): Promise<void> {
       });
   });
 
+  const alertEval = evaluatePriceAlert(triggered, triggered.observedPrice);
+  assert.equal(alertEval.triggered, true);
   const alertPayload = buildAlertTriggeredBlocks(triggered);
   assertValidSlackPayload('/alert triggered', alertPayload);
   pass(`/alert live Hyperliquid allMids WebSocket: triggered ${triggered.coin} at mid ${triggered.observedPrice} + clean teardown`);
