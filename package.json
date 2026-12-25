@@ -29,7 +29,8 @@
     "LICENSE",
     "SECURITY.md",
     "CONTRIBUTING.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "llms.txt"
   ],
   "scripts": {
     "build": "tsc",
@@ -77,7 +78,10 @@
     "coinbase",
     "kraken",
     "htx",
-    "siebly"
+    "siebly",
+    "bybit-api",
+    "okx-api",
+    "crypto-exchange-api-typescript"
   ],
   "dependencies": {
     "@siebly/htx-api": "^1.1.0",
