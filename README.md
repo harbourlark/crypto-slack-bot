@@ -1,5 +1,6 @@
 # crypto-slack-bot
 
+[![npm version](https://img.shields.io/npm/v/crypto-slack-bot.svg)](https://www.npmjs.com/package/crypto-slack-bot)
 [![CI](https://github.com/harbourlark/crypto-slack-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/harbourlark/crypto-slack-bot/actions/workflows/ci.yml)
 [![Node >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
